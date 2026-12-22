@@ -66,3 +66,12 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+*.o
+/dyrektor
+/generator
+/kandydat
+/komisja
+/egzaminator
+/raport.txt
+/lista_*.txt
+/wyniki.txt
