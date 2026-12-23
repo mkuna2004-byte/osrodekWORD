@@ -12,12 +12,11 @@
 #include <unistd.h>
 
 static const char* const PLIK_RAPORTU = "raport.txt";
+// otwarcie pliku raportu
+static int deskryptor = -1;
+static struct timespec start;
 
-static int deskryptor = -1;       // otwarty plik raportu
-static struct timespec start;     // chwila rozpoczecia symulacji
-
-// Zwraca liczbe sekund od startu symulacji.
-// CLOCK_MONOTONIC nie cofa sie przy zmianie zegara systemowego.
+// zwraca liczbe sekund od startu symulacji
 static double czas_od_startu()
 {
     struct timespec teraz;
@@ -33,12 +32,12 @@ void logi_utworz()
     if (clock_gettime(CLOCK_MONOTONIC, &start) == -1)
         blad_krytyczny("clock_gettime");
 
-    // O_APPEND: kazdy zapis trafia na koniec pliku, takze gdy pisze wiele procesow
+    // kazdy zapis trafia na koniec pliku
     deskryptor = open(PLIK_RAPORTU, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
     if (deskryptor == -1)
         blad_krytyczny("open raport.txt");
 
-    // open nadaje prawa tylko nowemu plikowi, wiec dla starego ustawiamy je tutaj
+    // nadawanie praw plikowi
     if (fchmod(deskryptor, 0600) == -1)
         blad_krytyczny("fchmod raport.txt");
 }
@@ -51,12 +50,10 @@ void logi_zapisz(const std::string& kto, const std::string& tekst)
     std::string linia = "[" + std::string(czas) + "] [" + kto + " "
                       + std::to_string(getpid()) + "] " + tekst + "\n";
 
-    // Cala linia w jednym write(), zeby wpisy roznych procesow sie nie mieszaly
     ssize_t zapisano = write(deskryptor, linia.c_str(), linia.size());
     if (zapisano == -1)
         blad_krytyczny("write raport.txt");
 
-    // Niepelny zapis (np. brak miejsca na dysku) nie ustawia errno
     if (static_cast<size_t>(zapisano) != linia.size()) {
         errno = EIO;
         blad_krytyczny("write raport.txt (niepelny zapis)");

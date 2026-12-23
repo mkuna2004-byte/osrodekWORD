@@ -1,12 +1,16 @@
-// Dyrektor osrodka WORD - program glowny symulacji.
-// Na razie tylko tworzy raport i zapisuje w nim poczatek i koniec pracy.
+// glowny program, wczytuje parametry i zapisuje w raporcie poczatek i koniec pracy
 
 #include "logi.h"
+#include "parametry.h"
+#include "wspolne.h"
 
-int main()
+int main(int argc, char* argv[])
 {
+    // przy zlych danych stary raport zostaje nienaruszony
+    Parametry parametry = parametry_wczytaj(argc, argv);
+
     logi_utworz();
-    logi_zapisz("dyrektor", "Start symulacji");
+    logi_zapisz("dyrektor", "Start symulacji: " + parametry_opis(parametry));
     logi_zapisz("dyrektor", "Koniec symulacji");
     logi_zamknij();
     return 0;
