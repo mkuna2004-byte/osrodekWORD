@@ -10,6 +10,8 @@ const int MAKS_KANDYDATOW = 1000;
 const int MAKS_CZAS = 6000;
 
 const int LICZBA_KOMISJI = 2;
+const int OSOBY_W_KOMISJI = 3;
+const int MIEJSCA_W_SALI = 3;
 
 // parametry w sekundach
 // wartosci domyslne
@@ -30,6 +32,19 @@ struct PamiecDzielona {
     bool koniec_dnia;                   // minelo Tk
     bool tury_zakonczone;               // po T2 nikt juz nie wejdzie na teorie
     bool zamknieta[LICZBA_KOMISJI];     // komisja dostala sygnal 2
+};
+
+// 12 bajtow
+struct Tresc {
+    int rodzaj;     // czego dotyczy wiadomosc
+    int nadawca;    // numer tego, kto wysyla
+    int wartosc;    // np. numer komisji albo wynik
+};
+
+// wiadomosc w kolejce, typ musi byc pierwszy i wiekszy od 0
+struct Wiadomosc {
+    long typ;       // adresat
+    Tresc tresc;
 };
 
 #endif

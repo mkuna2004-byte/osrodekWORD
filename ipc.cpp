@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include <sys/ipc.h>
+#include <sys/msg.h>
 #include <sys/sem.h>
 #include <sys/shm.h>
 #include <sys/types.h>
@@ -14,10 +15,13 @@
 static const char* const SCIEZKA_KLUCZA = ".";
 static const int LITERA_PAMIECI = 'P';
 static const int LITERA_SEMAFOROW = 'S';
+// po jednej na kolejke, w kolejnosci numerow KOL_...
+static const int LITERY_KOLEJEK[LICZBA_KOLEJEK] = {'K', 'O', 'E', 'W'};
 
 static int id_pamieci = -1;
 static PamiecDzielona* pamiec = nullptr;
 static int id_semaforow = -1;
+static int id_kolejek[LICZBA_KOLEJEK] = {-1, -1, -1, -1};
 
 // argument semctl, wedlug dokumentacji program musi zdefiniowac te unie sam
 union semun {
@@ -79,6 +83,46 @@ static void utworz_semafory()
     }
 }
 
+static void utworz_kolejki()
+{
+    for (int i = 0; i < LICZBA_KOLEJEK; i++) {
+        key_t klucz = ftok(SCIEZKA_KLUCZA, LITERY_KOLEJEK[i]);
+        if (klucz == -1)
+            blad_krytyczny("ftok");
+
+        id_kolejek[i] = msgget(klucz, IPC_CREAT | IPC_EXCL | 0600);
+        if (id_kolejek[i] == -1) {
+            if (errno == EEXIST)
+                fprintf(stderr, "Blad: kolejka komunikatow juz istnieje. Dziala inny dyrektor"
+                                " albo zostala po przerwanym programie"
+                                " (sprawdz: ipcs -q, usun: ipcrm -q <msqid>)\n");
+            blad_krytyczny("msgget");
+        }
+    }
+}
+
+// kolejka do kandydatow nie moze sie zapelnic, bo wysylamy do niej z zajetym mutexem
+static void sprawdz_pojemnosc_kolejki(int liczba_kandydatow)
+{
+    struct msqid_ds stan;
+    if (msgctl(id_kolejek[KOL_KANDYDAT], IPC_STAT, &stan) == -1)
+        blad_krytyczny("msgctl IPC_STAT");
+
+    // kazdy kandydat ma najwyzej 1 nieodebrana wiadomosc,
+    // a w sali po jednej paczce pytan od kazdej osoby z komisji
+    int w_salach = LICZBA_KOMISJI * MIEJSCA_W_SALI;
+    int wiadomosci = liczba_kandydatow + w_salach * (OSOBY_W_KOMISJI - 1);
+    msglen_t potrzeba = wiadomosci * sizeof(Tresc);
+
+    if (potrzeba > stan.msg_qbytes) {
+        fprintf(stderr, "Blad: kolejka komunikatow miesci %lu B, a potrzeba %lu B"
+                        " (zmniejsz N)\n",
+                static_cast<unsigned long>(stan.msg_qbytes),
+                static_cast<unsigned long>(potrzeba));
+        exit(EXIT_FAILURE);
+    }
+}
+
 PamiecDzielona* ipc_utworz(const Parametry& parametry)
 {
     // exit() samo wywola sprzatanie, takze po bledzie w innym module
@@ -89,6 +133,8 @@ PamiecDzielona* ipc_utworz(const Parametry& parametry)
 
     utworz_pamiec(parametry);
     utworz_semafory();
+    utworz_kolejki();
+    sprawdz_pojemnosc_kolejki(parametry.N);
     return pamiec;
 }
 
@@ -112,6 +158,14 @@ void ipc_usun()
         if (semctl(id_semaforow, 0, IPC_RMID) == -1)
             perror("semctl IPC_RMID");
         id_semaforow = -1;
+    }
+
+    for (int i = 0; i < LICZBA_KOLEJEK; i++) {
+        if (id_kolejek[i] != -1) {
+            if (msgctl(id_kolejek[i], IPC_RMID, nullptr) == -1)
+                perror("msgctl IPC_RMID");
+            id_kolejek[i] = -1;
+        }
     }
 }
 
@@ -139,4 +193,21 @@ void semafor_zajmij(int numer)
 void semafor_zwolnij(int numer)
 {
     zmien_semafor(numer, 1);
+}
+
+void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc)
+{
+    // rozmiar podaje sie bez pola typ
+    while (msgsnd(id_kolejek[numer], &wiadomosc, sizeof(Tresc), 0) == -1) {
+        if (errno != EINTR)
+            blad_krytyczny("msgsnd");
+    }
+}
+
+void kolejka_odbierz(int numer, long typ, Wiadomosc& wiadomosc)
+{
+    while (msgrcv(id_kolejek[numer], &wiadomosc, sizeof(Tresc), typ, 0) == -1) {
+        if (errno != EINTR)
+            blad_krytyczny("msgrcv");
+    }
 }
