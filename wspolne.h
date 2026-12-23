@@ -3,6 +3,12 @@
 
 // stale i struktury uzywane przez wiecej niz jeden program
 
+// limit przez torusa
+const int MAKS_KANDYDATOW = 1000;
+
+// najwieksza dozwolona wartosc czasu w sekundach
+const int MAKS_CZAS = 6000;
+
 // parametry w sekundach
 // wartosci domyslne
 struct Parametry {

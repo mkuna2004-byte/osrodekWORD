@@ -8,6 +8,7 @@ int main(int argc, char* argv[])
 {
     // przy zlych danych stary raport zostaje nienaruszony
     Parametry parametry = parametry_wczytaj(argc, argv);
+    parametry_sprawdz(parametry);
 
     logi_utworz();
     logi_zapisz("dyrektor", "Start symulacji: " + parametry_opis(parametry));

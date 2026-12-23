@@ -15,7 +15,7 @@ dyrektor: dyrektor.o bledy.o logi.o parametry.o
 dyrektor.o: logi.h parametry.h wspolne.h
 bledy.o: bledy.h
 logi.o: logi.h bledy.h
-parametry.o: parametry.h wspolne.h
+parametry.o: parametry.h wspolne.h bledy.h
 
 clean:
 	rm -f *.o $(PROGRAMY) raport.txt
