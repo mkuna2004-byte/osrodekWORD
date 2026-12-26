@@ -3,13 +3,11 @@
 
 // uruchamianie innych programow i czekanie na ich koniec
 
-#include <string>
-
 #include <sys/types.h>
 
-// tworzy nowy proces i uruchamia w nim program z jednym argumentem (numerem)
+// tworzy nowy proces i uruchamia w nim program, argument moze byc nullptr (brak)
 // zwraca pid albo -1, gdy fork sie nie udal
-pid_t procesy_uruchom(const char* program, int numer);
+pid_t procesy_uruchom(const char* program, const char* argument);
 
 // czeka na koniec wszystkich procesow potomnych
 // zwraca, ile z nich zakonczylo sie bledem

@@ -7,19 +7,22 @@
 #include "wspolne.h"
 
 #include <cstdlib>
+#include <string>
 
-// uruchamia komisje i egzaminatorow, zwraca false, gdy ktoregos nie udalo sie utworzyc
-static bool uruchom_pracownikow(int liczba_egzaminatorow)
+// uruchamia komisje, egzaminatorow i generator, zwraca false, gdy ktoregos nie udalo sie utworzyc
+static bool uruchom_programy(int liczba_egzaminatorow)
 {
     for (int i = 0; i < LICZBA_KOMISJI; i++) {
-        if (procesy_uruchom("./komisja", i) == -1)
+        if (procesy_uruchom("./komisja", std::to_string(i).c_str()) == -1)
             return false;
     }
     for (int i = 0; i < liczba_egzaminatorow; i++) {
-        if (procesy_uruchom("./egzaminator", i) == -1)
+        if (procesy_uruchom("./egzaminator", std::to_string(i).c_str()) == -1)
             return false;
     }
-    return true;
+
+    // na koncu, zeby kandydaci przyszli do gotowego osrodka
+    return procesy_uruchom("./generator", nullptr) != -1;
 }
 
 int main(int argc, char* argv[])
@@ -34,7 +37,7 @@ int main(int argc, char* argv[])
     logi_utworz(pamiec->start);
     logi_zapisz("dyrektor", "Start symulacji: " + parametry_opis(pamiec->parametry));
 
-    bool uruchomieni = uruchom_pracownikow(parametry.K);
+    bool uruchomieni = uruchom_programy(parametry.K);
 
     // takze po bledzie czekamy na tych, ktorzy juz dzialaja
     int bledne = procesy_czekaj_na_wszystkie();

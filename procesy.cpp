@@ -4,16 +4,13 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
-#include <string>
 
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
-pid_t procesy_uruchom(const char* program, int numer)
+pid_t procesy_uruchom(const char* program, const char* argument)
 {
-    std::string argument = std::to_string(numer);
-
     pid_t pid = fork();
     if (pid == -1) {
         perror("fork");
@@ -21,7 +18,8 @@ pid_t procesy_uruchom(const char* program, int numer)
     }
 
     if (pid == 0) {
-        execl(program, program, argument.c_str(), static_cast<char*>(nullptr));
+        // lista argumentow konczy sie na pierwszym nullptr, wiec argument moze nim byc
+        execl(program, program, argument, static_cast<char*>(nullptr));
 
         // tu dochodzimy tylko wtedy, gdy exec sie nie udal
         // _exit, bo exit() wywolaloby ipc_usun odziedziczone po dyrektorze
