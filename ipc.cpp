@@ -237,6 +237,12 @@ void semafor_zwolnij(int numer)
     zmien_semafor(numer, 1);
 }
 
+long skrzynka_komisji(int komisja, int osoba)
+{
+    // komisja 0 ma typy 1-3, komisja 1 ma typy 4-6
+    return komisja * OSOBY_W_KOMISJI + osoba + 1;
+}
+
 void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc)
 {
     // rozmiar podaje sie bez pola typ

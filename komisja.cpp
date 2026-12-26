@@ -28,6 +28,13 @@ int main(int argc, char* argv[])
 
     std::string nazwa = "komisja " + std::to_string(numer + 1);
     logi_zapisz(nazwa, "Rozpoczecie pracy");
+
+    // spi, dopoki dyrektor nie zakonczy dnia
+    Wiadomosc wiadomosc;
+    do {
+        kolejka_odbierz(KOL_KOMISJA, skrzynka_komisji(numer, PRZEWODNICZACY), wiadomosc);
+    } while (wiadomosc.tresc.rodzaj != KONIEC);
+
     logi_zapisz(nazwa, "Koniec pracy");
 
     logi_zamknij();

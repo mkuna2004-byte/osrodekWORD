@@ -30,6 +30,13 @@ int main(int argc, char* argv[])
 
     std::string nazwa = "egzaminator " + std::to_string(numer + 1);
     logi_zapisz(nazwa, "Rozpoczecie pracy");
+
+    // spi, dopoki dyrektor nie zakonczy dnia
+    Wiadomosc wiadomosc;
+    do {
+        kolejka_odbierz(KOL_EGZAMINATOR, TYP_PROSBA, wiadomosc);
+    } while (wiadomosc.tresc.rodzaj != KONIEC);
+
     logi_zapisz(nazwa, "Koniec pracy");
 
     logi_zamknij();

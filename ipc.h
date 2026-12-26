@@ -15,6 +15,9 @@ const int KOL_EGZAMINATOR = 2;  // typ 1 = prosba o egzaminatora, wyzsze = do ko
 const int KOL_WYNIKI = 3;       // wyniki do dyrektora
 const int LICZBA_KOLEJEK = 4;
 
+const int PRZEWODNICZACY = 0;   // osoba 0 w komisji, pozostale to czlonkowie
+const long TYP_PROSBA = 1;      // typ w KOL_EGZAMINATOR, odbiera go dowolny wolny egzaminator
+
 // dyrektor tworzy i usuwa IPC
 PamiecDzielona* ipc_utworz(const Parametry& parametry);
 
@@ -28,6 +31,9 @@ void ipc_odlacz();
 void semafor_zajmij(int numer);
 
 void semafor_zwolnij(int numer);
+
+// typ wiadomosci w KOL_KOMISJA dla podanej osoby
+long skrzynka_komisji(int komisja, int osoba);
 
 // czeka, jesli kolejka jest pelna
 void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc);

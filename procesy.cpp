@@ -30,6 +30,30 @@ pid_t procesy_uruchom(const char* program, const char* argument)
     return pid;
 }
 
+// przy bledzie wypisuje komunikat i zwraca false
+static bool sprawdz_status(pid_t pid, int status)
+{
+    if (WIFSIGNALED(status)) {
+        fprintf(stderr, "Blad: proces %d zabity sygnalem %d\n", pid, WTERMSIG(status));
+        return false;
+    }
+    if (WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "Blad: proces %d zakonczyl sie kodem %d\n", pid, WEXITSTATUS(status));
+        return false;
+    }
+    return true;
+}
+
+bool procesy_czekaj(pid_t pid)
+{
+    int status;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno != EINTR)
+            blad_krytyczny("waitpid");
+    }
+    return sprawdz_status(pid, status);
+}
+
 int procesy_czekaj_na_wszystkie()
 {
     int bledne = 0;
@@ -41,18 +65,13 @@ int procesy_czekaj_na_wszystkie()
         if (pid == -1) {
             if (errno == EINTR)
                 continue;
-            // ECHILD- nie ma juz zadnych procesow potomnych
+            // ECHILD: nie ma juz zadnych procesow potomnych
             if (errno == ECHILD)
                 return bledne;
             blad_krytyczny("wait");
         }
 
-        if (WIFSIGNALED(status)) {
-            fprintf(stderr, "Blad: proces %d zabity sygnalem %d\n", pid, WTERMSIG(status));
+        if (!sprawdz_status(pid, status))
             bledne++;
-        } else if (WEXITSTATUS(status) != 0) {
-            fprintf(stderr, "Blad: proces %d zakonczyl sie kodem %d\n", pid, WEXITSTATUS(status));
-            bledne++;
-        }
     }
 }

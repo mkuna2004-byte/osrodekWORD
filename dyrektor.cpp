@@ -9,20 +9,32 @@
 #include <cstdlib>
 #include <string>
 
-// uruchamia komisje, egzaminatorow i generator, zwraca false, gdy ktoregos nie udalo sie utworzyc
-static bool uruchom_programy(int liczba_egzaminatorow)
+#include <sys/types.h>
+
+// uruchamia kilka procesow tego samego programu, zwraca, ile udalo sie utworzyc
+static int uruchom_wiele(const char* program, int liczba)
 {
-    for (int i = 0; i < LICZBA_KOMISJI; i++) {
-        if (procesy_uruchom("./komisja", std::to_string(i).c_str()) == -1)
-            return false;
+    for (int i = 0; i < liczba; i++) {
+        if (procesy_uruchom(program, std::to_string(i).c_str()) == -1)
+            return i;
     }
-    for (int i = 0; i < liczba_egzaminatorow; i++) {
-        if (procesy_uruchom("./egzaminator", std::to_string(i).c_str()) == -1)
-            return false;
+    return liczba;
+}
+
+// kazdy uruchomiony proces dostaje jedna wiadomosc KONIEC
+static void wyslij_koniec(int liczba_komisji, int liczba_egzaminatorow)
+{
+    Wiadomosc wiadomosc;
+    wiadomosc.tresc = {KONIEC, 0, 0};
+
+    for (int i = 0; i < liczba_komisji; i++) {
+        wiadomosc.typ = skrzynka_komisji(i, PRZEWODNICZACY);
+        kolejka_wyslij(KOL_KOMISJA, wiadomosc);
     }
 
-    // na koncu, zeby kandydaci przyszli do gotowego osrodka
-    return procesy_uruchom("./generator", nullptr) != -1;
+    wiadomosc.typ = TYP_PROSBA;
+    for (int i = 0; i < liczba_egzaminatorow; i++)
+        kolejka_wyslij(KOL_EGZAMINATOR, wiadomosc);
 }
 
 int main(int argc, char* argv[])
@@ -37,16 +49,26 @@ int main(int argc, char* argv[])
     logi_utworz(pamiec->start);
     logi_zapisz("dyrektor", "Start symulacji: " + parametry_opis(pamiec->parametry));
 
-    bool uruchomieni = uruchom_programy(parametry.K);
+    int komisje = uruchom_wiele("./komisja", LICZBA_KOMISJI);
+    int egzaminatorzy = uruchom_wiele("./egzaminator", parametry.K);
 
-    // takze po bledzie czekamy na tych, ktorzy juz dzialaja
-    int bledne = procesy_czekaj_na_wszystkie();
+    // generator tylko wtedy, gdy osrodek jest gotowy na kandydatow
+    bool sukces = false;
+    if (komisje == LICZBA_KOMISJI && egzaminatorzy == parametry.K) {
+        pid_t generator = procesy_uruchom("./generator", nullptr);
+        if (generator != -1)
+            sukces = procesy_czekaj(generator);
+    }
+
+    // wszyscy kandydaci wyszli albo cos sie nie uruchomilo
+    logi_zapisz("dyrektor", "Zakonczenie pracy komisji i egzaminatorow");
+    wyslij_koniec(komisje, egzaminatorzy);
+    if (procesy_czekaj_na_wszystkie() > 0)
+        sukces = false;
 
     logi_zapisz("dyrektor", "Koniec symulacji");
     logi_zamknij();
     ipc_usun();
 
-    if (!uruchomieni || bledne > 0)
-        return EXIT_FAILURE;
-    return 0;
+    return sukces ? EXIT_SUCCESS : EXIT_FAILURE;
 }

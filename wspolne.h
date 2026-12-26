@@ -37,6 +37,9 @@ struct PamiecDzielona {
     bool zamknieta[LICZBA_KOMISJI];     // komisja dostala sygnal 2
 };
 
+// rodzaje wiadomosci
+const int KONIEC = 1;           // dyrektor kaze zakonczyc prace
+
 // 12 bajtow
 struct Tresc {
     int rodzaj;     // czego dotyczy wiadomosc
