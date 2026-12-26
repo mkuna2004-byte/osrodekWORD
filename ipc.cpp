@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 
 #include <sys/ipc.h>
 #include <sys/msg.h>
@@ -30,11 +31,26 @@ union semun {
     unsigned short* array;
 };
 
-static void utworz_pamiec(const Parametry& parametry)
+// ten sam klucz dostanie kazdy program uruchomiony w tym katalogu
+static key_t policz_klucz(int litera)
 {
-    key_t klucz = ftok(SCIEZKA_KLUCZA, LITERA_PAMIECI);
+    key_t klucz = ftok(SCIEZKA_KLUCZA, litera);
     if (klucz == -1)
         blad_krytyczny("ftok");
+    return klucz;
+}
+
+static void podlacz_pamiec()
+{
+    void* adres = shmat(id_pamieci, nullptr, 0);
+    if (adres == reinterpret_cast<void*>(-1))
+        blad_krytyczny("shmat");
+    pamiec = static_cast<PamiecDzielona*>(adres);
+}
+
+static void utworz_pamiec(const Parametry& parametry)
+{
+    key_t klucz = policz_klucz(LITERA_PAMIECI);
 
     // IPC_EXCL: blad, jesli taka pamiec juz istnieje
     id_pamieci = shmget(klucz, sizeof(PamiecDzielona), IPC_CREAT | IPC_EXCL | 0600);
@@ -46,12 +62,11 @@ static void utworz_pamiec(const Parametry& parametry)
         blad_krytyczny("shmget");
     }
 
-    void* adres = shmat(id_pamieci, nullptr, 0);
-    if (adres == reinterpret_cast<void*>(-1))
-        blad_krytyczny("shmat");
-    pamiec = static_cast<PamiecDzielona*>(adres);
+    podlacz_pamiec();
 
     pamiec->parametry = parametry;
+    if (clock_gettime(CLOCK_MONOTONIC, &pamiec->start) == -1)
+        blad_krytyczny("clock_gettime");
     pamiec->ewakuacja = false;
     pamiec->koniec_dnia = false;
     pamiec->tury_zakonczone = false;
@@ -62,9 +77,7 @@ static void utworz_pamiec(const Parametry& parametry)
 // tworzy zestaw semaforow, kazdy na poczatku wolny (wartosc 1)
 static void utworz_semafory()
 {
-    key_t klucz = ftok(SCIEZKA_KLUCZA, LITERA_SEMAFOROW);
-    if (klucz == -1)
-        blad_krytyczny("ftok");
+    key_t klucz = policz_klucz(LITERA_SEMAFOROW);
 
     id_semaforow = semget(klucz, LICZBA_SEMAFOROW, IPC_CREAT | IPC_EXCL | 0600);
     if (id_semaforow == -1) {
@@ -86,9 +99,7 @@ static void utworz_semafory()
 static void utworz_kolejki()
 {
     for (int i = 0; i < LICZBA_KOLEJEK; i++) {
-        key_t klucz = ftok(SCIEZKA_KLUCZA, LITERY_KOLEJEK[i]);
-        if (klucz == -1)
-            blad_krytyczny("ftok");
+        key_t klucz = policz_klucz(LITERY_KOLEJEK[i]);
 
         id_kolejek[i] = msgget(klucz, IPC_CREAT | IPC_EXCL | 0600);
         if (id_kolejek[i] == -1) {
@@ -167,6 +178,37 @@ void ipc_usun()
             id_kolejek[i] = -1;
         }
     }
+}
+
+PamiecDzielona* ipc_dolacz()
+{
+    // bez IPC_CREAT, szukamy tylko tego, co juz istnieje
+    id_pamieci = shmget(policz_klucz(LITERA_PAMIECI), sizeof(PamiecDzielona), 0);
+    if (id_pamieci == -1) {
+        if (errno == ENOENT)
+            fprintf(stderr, "Blad: brak pamieci dzielonej, najpierw uruchom dyrektora\n");
+        blad_krytyczny("shmget");
+    }
+    podlacz_pamiec();
+
+    id_semaforow = semget(policz_klucz(LITERA_SEMAFOROW), LICZBA_SEMAFOROW, 0);
+    if (id_semaforow == -1)
+        blad_krytyczny("semget");
+
+    for (int i = 0; i < LICZBA_KOLEJEK; i++) {
+        id_kolejek[i] = msgget(policz_klucz(LITERY_KOLEJEK[i]), 0);
+        if (id_kolejek[i] == -1)
+            blad_krytyczny("msgget");
+    }
+
+    return pamiec;
+}
+
+void ipc_odlacz()
+{
+    if (shmdt(pamiec) == -1)
+        blad_krytyczny("shmdt");
+    pamiec = nullptr;
 }
 
 // zmienia wartosc semafora o podana liczbe (-1 zajmuje, +1 zwalnia)

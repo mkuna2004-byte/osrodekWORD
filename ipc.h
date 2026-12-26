@@ -1,7 +1,7 @@
 #ifndef IPC_H
 #define IPC_H
 
-// tworzenie i usuwanie struktur IPC
+// tworzenie i usuwanie struktur IPC, operacje na semaforach i kolejkach
 
 #include "wspolne.h"
 
@@ -15,9 +15,15 @@ const int KOL_EGZAMINATOR = 2;  // typ 1 = prosba o egzaminatora, wyzsze = do ko
 const int KOL_WYNIKI = 3;       // wyniki do dyrektora
 const int LICZBA_KOLEJEK = 4;
 
+// dyrektor tworzy i usuwa IPC
 PamiecDzielona* ipc_utworz(const Parametry& parametry);
 
 void ipc_usun();
+
+// pozostale programy podlaczaja sie do IPC utworzonego przez dyrektora
+PamiecDzielona* ipc_dolacz();
+
+void ipc_odlacz();
 
 void semafor_zajmij(int numer);
 

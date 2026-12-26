@@ -27,19 +27,28 @@ static double czas_od_startu()
          + (teraz.tv_nsec - start.tv_nsec) / 1e9;
 }
 
-void logi_utworz()
+void logi_utworz(const struct timespec& start_symulacji)
 {
-    if (clock_gettime(CLOCK_MONOTONIC, &start) == -1)
-        blad_krytyczny("clock_gettime");
+    start = start_symulacji;
 
-    // kazdy zapis trafia na koniec pliku
-    deskryptor = open(PLIK_RAPORTU, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
+    // O_APPEND: kazdy zapis trafia na koniec pliku
+    // O_CLOEXEC: exec zamyka deskryptor, nowy program otwiera raport sam
+    deskryptor = open(PLIK_RAPORTU, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_CLOEXEC, 0600);
     if (deskryptor == -1)
         blad_krytyczny("open raport.txt");
 
     // nadawanie praw plikowi
     if (fchmod(deskryptor, 0600) == -1)
         blad_krytyczny("fchmod raport.txt");
+}
+
+void logi_dolacz(const struct timespec& start_symulacji)
+{
+    start = start_symulacji;
+
+    deskryptor = open(PLIK_RAPORTU, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (deskryptor == -1)
+        blad_krytyczny("open raport.txt");
 }
 
 void logi_zapisz(const std::string& kto, const std::string& tekst)

@@ -27,7 +27,7 @@ static const int POZOSTALE_ZADANIA = 12;
     exit(EXIT_FAILURE);
 }
 
-static int wczytaj_liczbe(const char* tekst, const char* nazwa)
+int parametry_liczba(const char* tekst, const char* nazwa)
 {
     bool dobry_poczatek = (tekst[0] >= '0' && tekst[0] <= '9') || tekst[0] == '-';
 
@@ -61,13 +61,13 @@ Parametry parametry_wczytaj(int argc, char* argv[])
         pokaz_uzycie(argv[0]);
     }
 
-    p.N  = wczytaj_liczbe(argv[1], "N");
-    p.K  = wczytaj_liczbe(argv[2], "K");
-    p.Tp = wczytaj_liczbe(argv[3], "Tp");
-    p.T1 = wczytaj_liczbe(argv[4], "T1");
-    p.T2 = wczytaj_liczbe(argv[5], "T2");
-    p.Tk = wczytaj_liczbe(argv[6], "Tk");
-    p.Ti = wczytaj_liczbe(argv[7], "Ti");
+    p.N  = parametry_liczba(argv[1], "N");
+    p.K  = parametry_liczba(argv[2], "K");
+    p.Tp = parametry_liczba(argv[3], "Tp");
+    p.T1 = parametry_liczba(argv[4], "T1");
+    p.T2 = parametry_liczba(argv[5], "T2");
+    p.Tk = parametry_liczba(argv[6], "Tk");
+    p.Ti = parametry_liczba(argv[7], "Ti");
     return p;
 }
 

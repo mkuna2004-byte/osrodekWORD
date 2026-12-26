@@ -3,6 +3,8 @@
 
 // stale i struktury uzywane przez wiecej niz jeden program
 
+#include <ctime>
+
 // limit przez torusa
 const int MAKS_KANDYDATOW = 1000;
 
@@ -28,6 +30,7 @@ struct Parametry {
 // dane widoczne dla wszystkich procesow
 struct PamiecDzielona {
     Parametry parametry;
+    struct timespec start;              // poczatek symulacji, wspolny dla logow
     bool ewakuacja;                     // byl sygnal 1, kandydaci wychodza
     bool koniec_dnia;                   // minelo Tk
     bool tury_zakonczone;               // po T2 nikt juz nie wejdzie na teorie
