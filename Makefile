@@ -9,7 +9,7 @@ MODULY = bledy.o logi.o parametry.o ipc.o
 
 all: $(PROGRAMY)
 
-dyrektor: dyrektor.o procesy.o czas.o $(MODULY)
+dyrektor: dyrektor.o procesy.o czas.o listy.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 komisja: komisja.o $(MODULY)
@@ -27,13 +27,14 @@ kandydat: kandydat.o losowanie.o $(MODULY)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-dyrektor.o: ipc.h logi.h parametry.h procesy.h wspolne.h
+dyrektor.o: czas.h ipc.h listy.h logi.h parametry.h procesy.h wspolne.h
 komisja.o: ipc.h logi.h parametry.h wspolne.h
 egzaminator.o: ipc.h logi.h parametry.h wspolne.h
 generator.o: bledy.h czas.h ipc.h logi.h losowanie.h procesy.h wspolne.h
 kandydat.o: ipc.h logi.h losowanie.h parametry.h wspolne.h
 bledy.o: bledy.h
 logi.o: logi.h bledy.h
+listy.o: listy.h bledy.h
 parametry.o: parametry.h wspolne.h bledy.h
 ipc.o: ipc.h wspolne.h bledy.h
 procesy.o: procesy.h bledy.h czas.h
@@ -41,6 +42,6 @@ czas.o: czas.h bledy.h
 losowanie.o: losowanie.h
 
 clean:
-	rm -f *.o $(PROGRAMY) raport.txt
+	rm -f *.o $(PROGRAMY) raport.txt lista_dopuszczonych.txt lista_niedopuszczonych.txt
 
 .PHONY: all clean

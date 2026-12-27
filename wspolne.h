@@ -13,6 +13,8 @@ const int MAKS_KANDYDATOW = 1000;
 // najwieksza dozwolona wartosc czasu w sekundach
 const int MAKS_CZAS = 6000;
 
+const int PELNOLETNOSC = 18;
+const int LICZBA_TUR = 2;
 const int LICZBA_KOMISJI = 2;
 const int OSOBY_W_KOMISJI = 3;
 const int MIEJSCA_W_SALI = 3;
@@ -49,10 +51,14 @@ struct PamiecDzielona {
     Kandydat kandydaci[MAKS_KANDYDATOW];    // indeks to numer kandydata
     int przed_budynkiem[MAKS_KANDYDATOW];   // numery czekajacych, w kolejnosci przyjscia
     int liczba_przed_budynkiem;
+    int do_teorii[MAKS_KANDYDATOW];         // dopuszczeni, ktorzy czekaja na wejscie do sali
+    int liczba_do_teorii;
 };
 
 // rodzaje wiadomosci
 const int KONIEC = 1;           // dyrektor kaze zakonczyc prace
+const int ODMOWA = 2;           // kandydat jest niepelnoletni
+const int DO_DOMU = 3;          // kandydat ma wyjsc bez egzaminu
 
 // 12 bajtow
 struct Tresc {

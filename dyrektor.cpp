@@ -1,6 +1,8 @@
 // glowny program: sprawdza parametry, tworzy IPC, uruchamia pozostale programy i po nich sprzata
 
+#include "czas.h"
 #include "ipc.h"
+#include "listy.h"
 #include "logi.h"
 #include "parametry.h"
 #include "procesy.h"
@@ -11,6 +13,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -44,12 +47,96 @@ static bool uruchom_programy(int liczba_egzaminatorow)
     return generator != -1;
 }
 
-// spi do konca generatora, czyli do wyjscia ostatniego kandydata
-// zwraca false, gdy trzeba przerwac symulacje (Ctrl+C albo awaria procesu)
-static bool czekaj_na_kandydatow()
+static void wyslij_do_kandydata(int numer, int rodzaj)
 {
+    Wiadomosc wiadomosc;
+    wiadomosc.typ = numer + 1;
+    wiadomosc.tresc = {rodzaj, 0, 0};
+    kolejka_wyslij(KOL_KANDYDAT, wiadomosc);
+}
+
+// dopisuje kandydatow z jednej tury do podanej listy
+static void zapisz_liste(const char* plik, int tura, const PamiecDzielona* pamiec,
+                         const std::vector<int>& numery)
+{
+    std::string tekst;
+    for (int numer : numery) {
+        const Kandydat& dane = pamiec->kandydaci[numer];
+        tekst += "pid " + std::to_string(dane.pid)
+               + ", kandydat " + std::to_string(numer + 1)
+               + ", wiek " + std::to_string(dane.wiek)
+               + ", tura " + std::to_string(tura) + "\n";
+    }
+    listy_dopisz(plik, tekst);
+}
+
+// wpuszcza wszystkich, ktorzy czekaja przed budynkiem, i sprawdza ich wiek
+static void przeprowadz_ture(PamiecDzielona* pamiec, int tura)
+{
+    logi_zapisz("dyrektor", "Poczatek tury " + std::to_string(tura));
+    std::vector<int> dopuszczeni;
+    std::vector<int> niedopuszczeni;
+
+    semafor_zajmij(SEM_MUTEX);
+    for (int i = 0; i < pamiec->liczba_przed_budynkiem; i++) {
+        int numer = pamiec->przed_budynkiem[i];
+        if (pamiec->kandydaci[numer].wiek >= PELNOLETNOSC) {
+            pamiec->do_teorii[pamiec->liczba_do_teorii] = numer;
+            pamiec->liczba_do_teorii++;
+            dopuszczeni.push_back(numer);
+        } else {
+            wyslij_do_kandydata(numer, ODMOWA);
+            niedopuszczeni.push_back(numer);
+        }
+    }
+    pamiec->liczba_przed_budynkiem = 0;
+
+    if (tura == LICZBA_TUR) {
+        // razem z oproznieniem kolejki, zeby nikt nie zostal w niej po ostatniej turze
+        pamiec->tury_zakonczone = true;
+
+        // nie ma jeszcze w kodzie sal egzaminacyjnych narazie dopuszczeni ida do domu
+        for (int i = 0; i < pamiec->liczba_do_teorii; i++)
+            wyslij_do_kandydata(pamiec->do_teorii[i], DO_DOMU);
+        pamiec->liczba_do_teorii = 0;
+    }
+    semafor_zwolnij(SEM_MUTEX);
+
+    zapisz_liste(LISTA_DOPUSZCZONYCH, tura, pamiec, dopuszczeni);
+    zapisz_liste(LISTA_NIEDOPUSZCZONYCH, tura, pamiec, niedopuszczeni);
+    logi_zapisz("dyrektor", "Tura " + std::to_string(tura)
+                + ": dopuszczeni " + std::to_string(dopuszczeni.size())
+                + ", niedopuszczeni " + std::to_string(niedopuszczeni.size()));
+}
+
+// otwiera osrodek, przeprowadza obie tury i czeka na koniec generatora, czyli na wyjscie ostatniego kandydata
+// zwraca false, gdy trzeba przerwac symulacje (Ctrl+C albo awaria procesu)
+static bool prowadz_dzien(PamiecDzielona* pamiec)
+{
+    // zdarzenie 0 to otwarcie osrodka, a 1 i 2 to tury teorii
+    const int LICZBA_ZDARZEN = 1 + LICZBA_TUR;
+    const int godziny[LICZBA_ZDARZEN] = {pamiec->parametry.Tp, pamiec->parametry.T1,
+                                         pamiec->parametry.T2};
+    int zdarzenie = 0;
+
     while (true) {
-        int sygnal = procesy_czekaj_na_sygnal(nullptr);
+        int sygnal;
+        if (zdarzenie < LICZBA_ZDARZEN) {
+            struct timespec chwila = czas_dodaj(pamiec->start, godziny[zdarzenie] * 1000);
+            sygnal = procesy_czekaj_na_sygnal(&chwila);
+        } else {
+            sygnal = procesy_czekaj_na_sygnal(nullptr);
+        }
+
+        // 0 - nie bylo sygnalu, za to nadeszla godzina zdarzenia
+        if (sygnal == 0) {
+            if (zdarzenie == 0)
+                logi_zapisz("dyrektor", "Otwarcie osrodka");
+            else
+                przeprowadz_ture(pamiec, zdarzenie);
+            zdarzenie++;
+            continue;
+        }
         if (sygnal != SIGCHLD) {
             logi_zapisz("dyrektor", "Przerwanie sygnalem " + std::to_string(sygnal));
             return false;
@@ -113,9 +200,10 @@ int main(int argc, char* argv[])
     PamiecDzielona* pamiec = ipc_utworz(parametry);
 
     logi_utworz(pamiec->start);
+    listy_utworz();
     logi_zapisz("dyrektor", "Start symulacji: " + parametry_opis(pamiec->parametry));
 
-    bool sukces = uruchom_programy(parametry.K) && czekaj_na_kandydatow();
+    bool sukces = uruchom_programy(parametry.K) && prowadz_dzien(pamiec);
     if (sukces) {
         logi_zapisz("dyrektor", "Zakonczenie pracy komisji i egzaminatorow");
         wyslij_koniec(parametry.K);

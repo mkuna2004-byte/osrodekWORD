@@ -73,6 +73,7 @@ static void utworz_pamiec(const Parametry& parametry)
     for (int i = 0; i < LICZBA_KOMISJI; i++)
         pamiec->zamknieta[i] = false;
     pamiec->liczba_przed_budynkiem = 0;
+    pamiec->liczba_do_teorii = 0;
 }
 
 // tworzy zestaw semaforow, kazdy na poczatku wolny (wartosc 1)

@@ -25,16 +25,34 @@ static Kandydat losuj_dane()
     return dane;
 }
 
-// wpisuje dane kandydata do pamieci i ustawia go na koncu kolejki, zwraca jego miejsce
+// wpisuje dane kandydata do pamieci i ustawia go na koncu kolejki
+// zwraca jego miejsce albo 0, gdy obie tury juz sie odbyly
 static int stan_w_kolejce(PamiecDzielona* pamiec, int numer, const Kandydat& dane)
 {
+    int miejsce = 0;
+
     semafor_zajmij(SEM_MUTEX);
-    pamiec->kandydaci[numer] = dane;
-    pamiec->przed_budynkiem[pamiec->liczba_przed_budynkiem] = numer;
-    pamiec->liczba_przed_budynkiem++;
-    int miejsce = pamiec->liczba_przed_budynkiem;
+    if (!pamiec->tury_zakonczone) {
+        pamiec->kandydaci[numer] = dane;
+        pamiec->przed_budynkiem[pamiec->liczba_przed_budynkiem] = numer;
+        pamiec->liczba_przed_budynkiem++;
+        miejsce = pamiec->liczba_przed_budynkiem;
+    }
     semafor_zwolnij(SEM_MUTEX);
+
     return miejsce;
+}
+
+// spi, dopoki dyrektor nie zdecyduje, co dalej z kandydatem
+static void czekaj_na_decyzje(int numer, const std::string& nazwa)
+{
+    Wiadomosc wiadomosc;
+    kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
+
+    if (wiadomosc.tresc.rodzaj == ODMOWA)
+        logi_zapisz(nazwa, "Niedopuszczony, jest niepelnoletni");
+    else if (wiadomosc.tresc.rodzaj == DO_DOMU)
+        logi_zapisz(nazwa, "Odeslany do domu");
 }
 
 int main(int argc, char* argv[])
@@ -63,7 +81,12 @@ int main(int argc, char* argv[])
                        + (dane.ma_teorie ? ", ma zdana teorie" : ""));
 
     int miejsce = stan_w_kolejce(pamiec, numer, dane);
-    logi_zapisz(nazwa, "Czeka przed budynkiem, miejsce " + std::to_string(miejsce));
+    if (miejsce == 0) {
+        logi_zapisz(nazwa, "Spozniony, obie tury juz sie odbyly");
+    } else {
+        logi_zapisz(nazwa, "Czeka przed budynkiem, miejsce " + std::to_string(miejsce));
+        czekaj_na_decyzje(numer, nazwa);
+    }
 
     logi_zapisz(nazwa, "Wyjscie z osrodka");
 
