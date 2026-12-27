@@ -2,6 +2,7 @@
 #include "bledy.h"
 
 #include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 
@@ -9,8 +10,22 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-pid_t procesy_uruchom(const char* program, const char* argument)
+// sygnaly, na ktore dyrektor czeka w procesy_czekaj_na_sygnal
+static sigset_t zestaw_sygnalow()
 {
+    sigset_t zestaw;
+    if (sigemptyset(&zestaw) == -1
+        || sigaddset(&zestaw, SIGINT) == -1
+        || sigaddset(&zestaw, SIGTERM) == -1
+        || sigaddset(&zestaw, SIGCHLD) == -1)
+        blad_krytyczny("sigaddset");
+    return zestaw;
+}
+
+pid_t procesy_uruchom(const char* program, const char* argument, bool nowa_grupa)
+{
+    sigset_t zestaw = zestaw_sygnalow();
+
     pid_t pid = fork();
     if (pid == -1) {
         perror("fork");
@@ -18,6 +33,17 @@ pid_t procesy_uruchom(const char* program, const char* argument)
     }
 
     if (pid == 0) {
+        if (nowa_grupa && setpgid(0, 0) == -1) {
+            perror("setpgid");
+            _exit(EXIT_FAILURE);
+        }
+
+        // blokada przechodzi przez exec, a ten proces ma sie dac zakonczyc sygnalem
+        if (sigprocmask(SIG_UNBLOCK, &zestaw, nullptr) == -1) {
+            perror("sigprocmask");
+            _exit(EXIT_FAILURE);
+        }
+
         // lista argumentow konczy sie na pierwszym nullptr, wiec argument moze nim byc
         execl(program, program, argument, static_cast<char*>(nullptr));
 
@@ -27,13 +53,39 @@ pid_t procesy_uruchom(const char* program, const char* argument)
         _exit(EXIT_FAILURE);
     }
 
+    // rodzic tez ustawia grupe, bo nie wiadomo, kto bedzie pierwszy
+    // EACCES: dziecko zrobilo juz exec, czyli grupe ustawilo samo
+    if (nowa_grupa && setpgid(pid, pid) == -1 && errno != EACCES)
+        blad_krytyczny("setpgid");
+
     return pid;
+}
+
+void procesy_zablokuj_sygnaly()
+{
+    sigset_t zestaw = zestaw_sygnalow();
+    if (sigprocmask(SIG_BLOCK, &zestaw, nullptr) == -1)
+        blad_krytyczny("sigprocmask");
+}
+
+int procesy_czekaj_na_sygnal()
+{
+    sigset_t zestaw = zestaw_sygnalow();
+    int sygnal;
+    while ((sygnal = sigwaitinfo(&zestaw, nullptr)) == -1) {
+        if (errno != EINTR)
+            blad_krytyczny("sigwaitinfo");
+    }
+    return sygnal;
 }
 
 // przy bledzie wypisuje komunikat i zwraca false
 static bool sprawdz_status(pid_t pid, int status)
 {
     if (WIFSIGNALED(status)) {
+        // te sygnaly to zamowiony koniec, a nie awaria
+        if (WTERMSIG(status) == SIGINT || WTERMSIG(status) == SIGTERM)
+            return false;
         fprintf(stderr, "Blad: proces %d zabity sygnalem %d\n", pid, WTERMSIG(status));
         return false;
     }
@@ -44,14 +96,20 @@ static bool sprawdz_status(pid_t pid, int status)
     return true;
 }
 
-bool procesy_czekaj(pid_t pid)
+pid_t procesy_odbierz(bool& sukces)
 {
     int status;
-    while (waitpid(pid, &status, 0) == -1) {
-        if (errno != EINTR)
-            blad_krytyczny("waitpid");
+    pid_t pid = waitpid(-1, &status, WNOHANG);
+
+    if (pid == -1) {
+        if (errno == ECHILD)
+            return 0;
+        blad_krytyczny("waitpid");
     }
-    return sprawdz_status(pid, status);
+
+    if (pid > 0)
+        sukces = sprawdz_status(pid, status);
+    return pid;
 }
 
 int procesy_czekaj_na_wszystkie()

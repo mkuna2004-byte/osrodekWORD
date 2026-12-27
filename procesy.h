@@ -1,16 +1,24 @@
 #ifndef PROCESY_H
 #define PROCESY_H
 
-// uruchamianie innych programow i czekanie na ich koniec
+// uruchamianie innych programow, czekanie na ich koniec i sygnaly z tym zwiazane
 
 #include <sys/types.h>
 
 // tworzy nowy proces i uruchamia w nim program, argument moze byc nullptr (brak)
 // zwraca pid albo -1, gdy fork sie nie udal
-pid_t procesy_uruchom(const char* program, const char* argument);
+// nowa_grupa: proces zostaje liderem nowej grupy, jego dzieci tez beda do niej nalezec
+pid_t procesy_uruchom(const char* program, const char* argument, bool nowa_grupa = false);
 
-// czeka na koniec jednego procesu potomnego, zwraca false, gdy zakonczyl sie bledem
-bool procesy_czekaj(pid_t pid);
+// blokuje SIGINT, SIGTERM i SIGCHLD, od tej chwili odbiera je procesy_czekaj_na_sygnal
+void procesy_zablokuj_sygnaly();
+
+// spi, dopoki nie przyjdzie jeden z zablokowanych sygnalow, zwraca jego numer
+int procesy_czekaj_na_sygnal();
+
+// odbiera jeden zakonczony proces potomny bez czekania, zwraca jego pid albo 0, gdy takiego nie ma
+// sukces = false, gdy proces zakonczyl sie bledem
+pid_t procesy_odbierz(bool& sukces);
 
 // czeka na koniec wszystkich procesow potomnych
 // zwraca, ile z nich zakonczylo sie bledem
