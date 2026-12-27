@@ -5,6 +5,8 @@
 
 #include <ctime>
 
+#include <sys/types.h>
+
 // limit przez torusa
 const int MAKS_KANDYDATOW = 1000;
 
@@ -27,6 +29,14 @@ struct Parametry {
     int Ti = 2;     // najdluzszy czas przygotowania odpowiedzi (kandydat losuje 0-Ti)
 };
 
+// dane, ktore kandydat losuje po przyjsciu
+struct Kandydat {
+    pid_t pid;
+    int wiek;
+    bool ma_teorie;     // zdal teorie wczesniej, zdaje tylko praktyke
+    int wiedza;         // poziom wiedzy w procentach, wokol niego losujemy oceny
+};
+
 // dane widoczne dla wszystkich procesow
 struct PamiecDzielona {
     Parametry parametry;
@@ -35,6 +45,10 @@ struct PamiecDzielona {
     bool koniec_dnia;                   // minelo Tk
     bool tury_zakonczone;               // po T2 nikt juz nie wejdzie na teorie
     bool zamknieta[LICZBA_KOMISJI];     // komisja dostala sygnal 2
+
+    Kandydat kandydaci[MAKS_KANDYDATOW];    // indeks to numer kandydata
+    int przed_budynkiem[MAKS_KANDYDATOW];   // numery czekajacych, w kolejnosci przyjscia
+    int liczba_przed_budynkiem;
 };
 
 // rodzaje wiadomosci

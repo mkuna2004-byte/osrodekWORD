@@ -1,16 +1,18 @@
 #include "procesy.h"
 #include "bledy.h"
+#include "czas.h"
 
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
-// sygnaly, na ktore dyrektor czeka w procesy_czekaj_na_sygnal
+// sygnaly, na ktore dyrektor i generator czekaja w procesy_czekaj_na_sygnal
 static sigset_t zestaw_sygnalow()
 {
     sigset_t zestaw;
@@ -68,15 +70,27 @@ void procesy_zablokuj_sygnaly()
         blad_krytyczny("sigprocmask");
 }
 
-int procesy_czekaj_na_sygnal()
+int procesy_czekaj_na_sygnal(const struct timespec* do_kiedy)
 {
     sigset_t zestaw = zestaw_sygnalow();
-    int sygnal;
-    while ((sygnal = sigwaitinfo(&zestaw, nullptr)) == -1) {
+
+    while (true) {
+        int sygnal;
+        if (do_kiedy == nullptr) {
+            sygnal = sigwaitinfo(&zestaw, nullptr);
+        } else {
+            struct timespec limit = czas_pozostaly(*do_kiedy);
+            sygnal = sigtimedwait(&zestaw, nullptr, &limit);
+        }
+
+        if (sygnal != -1)
+            return sygnal;
+        // EAGAIN: czas minal, a sygnalu nie bylo
+        if (errno == EAGAIN)
+            return 0;
         if (errno != EINTR)
-            blad_krytyczny("sigwaitinfo");
+            blad_krytyczny("sigtimedwait");
     }
-    return sygnal;
 }
 
 // przy bledzie wypisuje komunikat i zwraca false
@@ -85,7 +99,7 @@ static bool sprawdz_status(pid_t pid, int status)
     if (WIFSIGNALED(status)) {
         // te sygnaly to zamowiony koniec, a nie awaria
         if (WTERMSIG(status) == SIGINT || WTERMSIG(status) == SIGTERM)
-            return false;
+            return true;
         fprintf(stderr, "Blad: proces %d zabity sygnalem %d\n", pid, WTERMSIG(status));
         return false;
     }

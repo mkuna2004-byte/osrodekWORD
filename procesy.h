@@ -3,6 +3,7 @@
 
 // uruchamianie innych programow, czekanie na ich koniec i sygnaly z tym zwiazane
 
+#include <ctime>
 #include <sys/types.h>
 
 // tworzy nowy proces i uruchamia w nim program, argument moze byc nullptr (brak)
@@ -14,7 +15,8 @@ pid_t procesy_uruchom(const char* program, const char* argument, bool nowa_grupa
 void procesy_zablokuj_sygnaly();
 
 // spi, dopoki nie przyjdzie jeden z zablokowanych sygnalow, zwraca jego numer
-int procesy_czekaj_na_sygnal();
+// do_kiedy - chwila, po ktorej przestaje czekac i zwraca 0, nullptr = bez ograniczenia
+int procesy_czekaj_na_sygnal(const struct timespec* do_kiedy);
 
 // odbiera jeden zakonczony proces potomny bez czekania, zwraca jego pid albo 0, gdy takiego nie ma
 // sukces = false, gdy proces zakonczyl sie bledem

@@ -49,7 +49,7 @@ static bool uruchom_programy(int liczba_egzaminatorow)
 static bool czekaj_na_kandydatow()
 {
     while (true) {
-        int sygnal = procesy_czekaj_na_sygnal();
+        int sygnal = procesy_czekaj_na_sygnal(nullptr);
         if (sygnal != SIGCHLD) {
             logi_zapisz("dyrektor", "Przerwanie sygnalem " + std::to_string(sygnal));
             return false;
