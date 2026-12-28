@@ -1,9 +1,11 @@
 // kandydat na kierowce
 
+#include "czas.h"
 #include "ipc.h"
 #include "logi.h"
 #include "losowanie.h"
 #include "parametry.h"
+#include "sale.h"
 #include "wspolne.h"
 
 #include <cstdio>
@@ -43,8 +45,9 @@ static int stan_w_kolejce(PamiecDzielona* pamiec, int numer, const Kandydat& dan
     return miejsce;
 }
 
-// spi, dopoki dyrektor nie zdecyduje, co dalej z kandydatem
-static void czekaj_na_decyzje(int numer, const std::string& nazwa)
+// spi, dopoki nie przyjdzie decyzja, co dalej z kandydatem
+// zwraca numer komisji, do ktorej ma wejsc, albo -1, gdy ma wyjsc z osrodka
+static int czekaj_na_decyzje(int numer, const std::string& nazwa)
 {
     Wiadomosc wiadomosc;
     kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
@@ -53,6 +56,22 @@ static void czekaj_na_decyzje(int numer, const std::string& nazwa)
         logi_zapisz(nazwa, "Niedopuszczony, jest niepelnoletni");
     else if (wiadomosc.tresc.rodzaj == DO_DOMU)
         logi_zapisz(nazwa, "Odeslany do domu");
+    else if (wiadomosc.tresc.rodzaj == WEJDZ)
+        return wiadomosc.tresc.wartosc;
+
+    return -1;
+}
+
+// pobyt w sali, na razie bez egzaminu
+static void zdawaj_teorie(PamiecDzielona* pamiec, int komisja, const std::string& nazwa)
+{
+    std::string sala = "sali komisji " + std::to_string(komisja + 1);
+
+    logi_zapisz(nazwa, "Wejscie do " + sala);
+    czas_czekaj(losuj(200, 800));
+    logi_zapisz(nazwa, "Wyjscie z " + sala);
+
+    sale_zwolnij_miejsce(pamiec, komisja);
 }
 
 int main(int argc, char* argv[])
@@ -85,7 +104,9 @@ int main(int argc, char* argv[])
         logi_zapisz(nazwa, "Spozniony, obie tury juz sie odbyly");
     } else {
         logi_zapisz(nazwa, "Czeka przed budynkiem, miejsce " + std::to_string(miejsce));
-        czekaj_na_decyzje(numer, nazwa);
+        int komisja = czekaj_na_decyzje(numer, nazwa);
+        if (komisja != -1)
+            zdawaj_teorie(pamiec, komisja, nazwa);
     }
 
     logi_zapisz(nazwa, "Wyjscie z osrodka");

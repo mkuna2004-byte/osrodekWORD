@@ -51,14 +51,17 @@ struct PamiecDzielona {
     Kandydat kandydaci[MAKS_KANDYDATOW];    // indeks to numer kandydata
     int przed_budynkiem[MAKS_KANDYDATOW];   // numery czekajacych, w kolejnosci przyjscia
     int liczba_przed_budynkiem;
-    int do_teorii[MAKS_KANDYDATOW];         // dopuszczeni, ktorzy czekaja na wejscie do sali
+    int do_teorii[MAKS_KANDYDATOW];         // wszyscy dopuszczeni, w kolejnosci wchodzenia do sal
     int liczba_do_teorii;
+    int wpuszczeni_do_teorii;               // tylu z poczatku listy juz weszlo do sal
+    int zajete[LICZBA_KOMISJI];             // ile osob jest w sali kazdej komisji
 };
 
 // rodzaje wiadomosci
 const int KONIEC = 1;           // dyrektor kaze zakonczyc prace
 const int ODMOWA = 2;           // kandydat jest niepelnoletni
 const int DO_DOMU = 3;          // kandydat ma wyjsc bez egzaminu
+const int WEJDZ = 4;            // kandydat wchodzi do sali, wartosc = numer komisji
 
 // 12 bajtow
 struct Tresc {

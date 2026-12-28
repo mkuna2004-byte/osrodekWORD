@@ -1,6 +1,7 @@
 #include "czas.h"
 #include "bledy.h"
 
+#include <cerrno>
 #include <ctime>
 
 static const long NANOSEKUND_W_SEKUNDZIE = 1000000000L;
@@ -37,4 +38,22 @@ struct timespec czas_pozostaly(const struct timespec& chwila)
         wynik.tv_nsec = 0;
     }
     return wynik;
+}
+
+void czas_czekaj(int milisekundy)
+{
+    struct timespec chwila;
+    if (clock_gettime(CLOCK_MONOTONIC, &chwila) == -1)
+        blad_krytyczny("clock_gettime");
+    chwila = czas_dodaj(chwila, milisekundy);
+
+    // TIMER_ABSTIME: spimy do konkretnej chwili, wiec sygnal nie wydluzy czekania
+    // ta funkcja zwraca numer bledu, zamiast ustawiac errno
+    int blad;
+    while ((blad = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &chwila, nullptr)) != 0) {
+        if (blad != EINTR) {
+            errno = blad;
+            blad_krytyczny("clock_nanosleep");
+        }
+    }
 }

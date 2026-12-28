@@ -6,6 +6,7 @@
 #include "logi.h"
 #include "parametry.h"
 #include "procesy.h"
+#include "sale.h"
 #include "wspolne.h"
 
 #include <algorithm>
@@ -47,14 +48,6 @@ static bool uruchom_programy(int liczba_egzaminatorow)
     return generator != -1;
 }
 
-static void wyslij_do_kandydata(int numer, int rodzaj)
-{
-    Wiadomosc wiadomosc;
-    wiadomosc.typ = numer + 1;
-    wiadomosc.tresc = {rodzaj, 0, 0};
-    kolejka_wyslij(KOL_KANDYDAT, wiadomosc);
-}
-
 // dopisuje kandydatow z jednej tury do podanej listy
 static void zapisz_liste(const char* plik, int tura, const PamiecDzielona* pamiec,
                          const std::vector<int>& numery)
@@ -85,21 +78,17 @@ static void przeprowadz_ture(PamiecDzielona* pamiec, int tura)
             pamiec->liczba_do_teorii++;
             dopuszczeni.push_back(numer);
         } else {
-            wyslij_do_kandydata(numer, ODMOWA);
+            kolejka_do_kandydata(numer, ODMOWA, 0);
             niedopuszczeni.push_back(numer);
         }
     }
     pamiec->liczba_przed_budynkiem = 0;
 
-    if (tura == LICZBA_TUR) {
-        // razem z oproznieniem kolejki, zeby nikt nie zostal w niej po ostatniej turze
+    // razem z oproznieniem kolejki, zeby nikt nie zostal w niej po ostatniej turze
+    if (tura == LICZBA_TUR)
         pamiec->tury_zakonczone = true;
 
-        // nie ma jeszcze w kodzie sal egzaminacyjnych narazie dopuszczeni ida do domu
-        for (int i = 0; i < pamiec->liczba_do_teorii; i++)
-            wyslij_do_kandydata(pamiec->do_teorii[i], DO_DOMU);
-        pamiec->liczba_do_teorii = 0;
-    }
+    sale_przydziel_miejsca(pamiec);
     semafor_zwolnij(SEM_MUTEX);
 
     zapisz_liste(LISTA_DOPUSZCZONYCH, tura, pamiec, dopuszczeni);

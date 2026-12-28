@@ -74,6 +74,9 @@ static void utworz_pamiec(const Parametry& parametry)
         pamiec->zamknieta[i] = false;
     pamiec->liczba_przed_budynkiem = 0;
     pamiec->liczba_do_teorii = 0;
+    pamiec->wpuszczeni_do_teorii = 0;
+    for (int i = 0; i < LICZBA_KOMISJI; i++)
+        pamiec->zajete[i] = 0;
 }
 
 // tworzy zestaw semaforow, kazdy na poczatku wolny (wartosc 1)
@@ -252,6 +255,14 @@ void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc)
         if (errno != EINTR)
             blad_krytyczny("msgsnd");
     }
+}
+
+void kolejka_do_kandydata(int numer, int rodzaj, int wartosc)
+{
+    Wiadomosc wiadomosc;
+    wiadomosc.typ = numer + 1;
+    wiadomosc.tresc = {rodzaj, 0, wartosc};
+    kolejka_wyslij(KOL_KANDYDAT, wiadomosc);
 }
 
 void kolejka_odbierz(int numer, long typ, Wiadomosc& wiadomosc)
