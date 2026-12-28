@@ -1,5 +1,6 @@
 // kandydat na kierowce
 
+#include "czas.h"
 #include "ipc.h"
 #include "logi.h"
 #include "losowanie.h"
@@ -94,17 +95,42 @@ static void odbierz_pytania(int numer, int komisja, const std::string& nazwa)
     logi_zapisz(nazwa, "Ma wszystkie pytania: " + std::to_string(liczba_pytan));
 }
 
-// pobyt w sali, na razie bez odpowiadania na pytania
+// przygotowuje sie, siada przed komisja, odpowiada i czeka na ocene koncowa
+static void odpowiadaj(int numer, int komisja, int Ti, const std::string& nazwa)
+{
+    int przygotowanie = losuj(0, Ti * 1000);
+    logi_zapisz(nazwa, "Przygotowuje sie " + std::to_string(przygotowanie) + " ms");
+    czas_czekaj(przygotowanie);
+
+    // przed kazda komisja odpowiada tylko jedna osoba naraz
+    semafor_zajmij(SEM_KRZESLO + komisja);
+    logi_zapisz(nazwa, "Siada przed komisja " + std::to_string(komisja + 1));
+
+    for (int osoba = 0; osoba < OSOBY_W_KOMISJI; osoba++)
+        wyslij_do_komisji(numer, komisja, osoba, ODPOWIEDZI);
+
+    Wiadomosc wiadomosc;
+    kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
+    int wynik = wiadomosc.tresc.wartosc;
+    logi_zapisz(nazwa, std::string(wynik >= PROG_TEORII ? "Teoria zaliczona" : "Teoria niezaliczona")
+                       + ", wynik " + std::to_string(wynik) + "%");
+
+    semafor_zwolnij(SEM_KRZESLO + komisja);
+}
+
+// pobyt w sali, od wejscia do zwolnienia miejsca
 static void zdawaj_teorie(PamiecDzielona* pamiec, int numer, int komisja, bool ma_teorie,
                           const std::string& nazwa)
 {
     std::string sala = "sali komisji " + std::to_string(komisja + 1);
 
     logi_zapisz(nazwa, "Wejscie do " + sala);
-    if (ma_teorie)
+    if (ma_teorie) {
         zglos_zdana_teorie(numer, komisja, nazwa);
-    else
+    } else {
         odbierz_pytania(numer, komisja, nazwa);
+        odpowiadaj(numer, komisja, pamiec->parametry.Ti, nazwa);
+    }
     logi_zapisz(nazwa, "Wyjscie z " + sala);
 
     sale_zwolnij_miejsce(pamiec, komisja);

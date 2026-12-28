@@ -22,6 +22,9 @@ const int MIEJSCA_W_SALI = 3;
 // razem 26 + 24 + 24 = 74 pytania
 const int PYTANIA_PRZEWODNICZACEGO = 26;
 const int PYTANIA_CZLONKA = 24;
+const int LICZBA_PYTAN = PYTANIA_PRZEWODNICZACEGO + (OSOBY_W_KOMISJI - 1) * PYTANIA_CZLONKA;
+
+const int PROG_TEORII = 84;     // od tylu procent teoria jest zaliczona
 
 // parametry w sekundach
 // wartosci domyslne
@@ -70,6 +73,8 @@ const int PROSBA_O_PYTANIA = 5; // kandydat prosi osobe z komisji o pytania
 const int PYTANIA = 6;          // paczka pytan dla kandydata, wartosc = liczba pytan
 const int MAM_TEORIE = 7;       // kandydat zglasza przewodniczacemu zdana teorie
 const int POTWIERDZENIE = 8;    // przewodniczacy uznaje zdana teorie
+const int ODPOWIEDZI = 9;       // kandydat odpowiedzial na pytania tej osoby
+const int WYNIK_TEORII = 10;    // ocena koncowa od przewodniczacego, wartosc = procent
 
 // 12 bajtow
 struct Tresc {
