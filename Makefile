@@ -12,7 +12,7 @@ all: $(PROGRAMY)
 dyrektor: dyrektor.o procesy.o czas.o listy.o sale.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-komisja: komisja.o $(MODULY)
+komisja: komisja.o losowanie.o czas.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 egzaminator: egzaminator.o $(MODULY)
@@ -21,17 +21,17 @@ egzaminator: egzaminator.o $(MODULY)
 generator: generator.o procesy.o czas.o losowanie.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-kandydat: kandydat.o losowanie.o czas.o sale.o $(MODULY)
+kandydat: kandydat.o losowanie.o sale.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 dyrektor.o: czas.h ipc.h listy.h logi.h parametry.h procesy.h sale.h wspolne.h
-komisja.o: ipc.h logi.h parametry.h wspolne.h
+komisja.o: bledy.h czas.h ipc.h logi.h losowanie.h parametry.h wspolne.h
 egzaminator.o: ipc.h logi.h parametry.h wspolne.h
 generator.o: bledy.h czas.h ipc.h logi.h losowanie.h procesy.h wspolne.h
-kandydat.o: czas.h ipc.h logi.h losowanie.h parametry.h sale.h wspolne.h
+kandydat.o: ipc.h logi.h losowanie.h parametry.h sale.h wspolne.h
 bledy.o: bledy.h
 logi.o: logi.h bledy.h
 listy.o: listy.h bledy.h

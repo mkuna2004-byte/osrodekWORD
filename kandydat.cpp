@@ -1,6 +1,5 @@
 // kandydat na kierowce
 
-#include "czas.h"
 #include "ipc.h"
 #include "logi.h"
 #include "losowanie.h"
@@ -62,13 +61,50 @@ static int czekaj_na_decyzje(int numer, const std::string& nazwa)
     return -1;
 }
 
-// pobyt w sali, na razie bez egzaminu
-static void zdawaj_teorie(PamiecDzielona* pamiec, int komisja, const std::string& nazwa)
+static void wyslij_do_komisji(int numer, int komisja, int osoba, int rodzaj)
+{
+    Wiadomosc wiadomosc;
+    wiadomosc.typ = skrzynka_komisji(komisja, osoba);
+    wiadomosc.tresc = {rodzaj, numer, 0};
+    kolejka_wyslij(KOL_KOMISJA, wiadomosc);
+}
+
+// zglasza przewodniczacemu zdana teorie i czeka na potwierdzenie
+static void zglos_zdana_teorie(int numer, int komisja, const std::string& nazwa)
+{
+    wyslij_do_komisji(numer, komisja, PRZEWODNICZACY, MAM_TEORIE);
+
+    Wiadomosc wiadomosc;
+    kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
+    logi_zapisz(nazwa, "Zdana teoria potwierdzona, bez pytan");
+}
+
+// prosi cala komisje o pytania i czeka, az przyjda wszystkie trzy paczki
+static void odbierz_pytania(int numer, int komisja, const std::string& nazwa)
+{
+    for (int osoba = 0; osoba < OSOBY_W_KOMISJI; osoba++)
+        wyslij_do_komisji(numer, komisja, osoba, PROSBA_O_PYTANIA);
+
+    int liczba_pytan = 0;
+    for (int i = 0; i < OSOBY_W_KOMISJI; i++) {
+        Wiadomosc wiadomosc;
+        kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
+        liczba_pytan += wiadomosc.tresc.wartosc;
+    }
+    logi_zapisz(nazwa, "Ma wszystkie pytania: " + std::to_string(liczba_pytan));
+}
+
+// pobyt w sali, na razie bez odpowiadania na pytania
+static void zdawaj_teorie(PamiecDzielona* pamiec, int numer, int komisja, bool ma_teorie,
+                          const std::string& nazwa)
 {
     std::string sala = "sali komisji " + std::to_string(komisja + 1);
 
     logi_zapisz(nazwa, "Wejscie do " + sala);
-    czas_czekaj(losuj(200, 800));
+    if (ma_teorie)
+        zglos_zdana_teorie(numer, komisja, nazwa);
+    else
+        odbierz_pytania(numer, komisja, nazwa);
     logi_zapisz(nazwa, "Wyjscie z " + sala);
 
     sale_zwolnij_miejsce(pamiec, komisja);
@@ -106,7 +142,7 @@ int main(int argc, char* argv[])
         logi_zapisz(nazwa, "Czeka przed budynkiem, miejsce " + std::to_string(miejsce));
         int komisja = czekaj_na_decyzje(numer, nazwa);
         if (komisja != -1)
-            zdawaj_teorie(pamiec, komisja, nazwa);
+            zdawaj_teorie(pamiec, numer, komisja, dane.ma_teorie, nazwa);
     }
 
     logi_zapisz(nazwa, "Wyjscie z osrodka");

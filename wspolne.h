@@ -19,6 +19,10 @@ const int LICZBA_KOMISJI = 2;
 const int OSOBY_W_KOMISJI = 3;
 const int MIEJSCA_W_SALI = 3;
 
+// razem 26 + 24 + 24 = 74 pytania
+const int PYTANIA_PRZEWODNICZACEGO = 26;
+const int PYTANIA_CZLONKA = 24;
+
 // parametry w sekundach
 // wartosci domyslne
 struct Parametry {
@@ -62,6 +66,10 @@ const int KONIEC = 1;           // dyrektor kaze zakonczyc prace
 const int ODMOWA = 2;           // kandydat jest niepelnoletni
 const int DO_DOMU = 3;          // kandydat ma wyjsc bez egzaminu
 const int WEJDZ = 4;            // kandydat wchodzi do sali, wartosc = numer komisji
+const int PROSBA_O_PYTANIA = 5; // kandydat prosi osobe z komisji o pytania
+const int PYTANIA = 6;          // paczka pytan dla kandydata, wartosc = liczba pytan
+const int MAM_TEORIE = 7;       // kandydat zglasza przewodniczacemu zdana teorie
+const int POTWIERDZENIE = 8;    // przewodniczacy uznaje zdana teorie
 
 // 12 bajtow
 struct Tresc {

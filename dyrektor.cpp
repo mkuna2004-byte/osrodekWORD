@@ -161,15 +161,17 @@ static bool prowadz_dzien(PamiecDzielona* pamiec)
     }
 }
 
-// kazda komisja i kazdy egzaminator dostaje jedna wiadomosc KONIEC
+// kazda osoba w komisji i kazdy egzaminator dostaje jedna wiadomosc KONIEC
 static void wyslij_koniec(int liczba_egzaminatorow)
 {
     Wiadomosc wiadomosc;
     wiadomosc.tresc = {KONIEC, 0, 0};
 
     for (int i = 0; i < LICZBA_KOMISJI; i++) {
-        wiadomosc.typ = skrzynka_komisji(i, PRZEWODNICZACY);
-        kolejka_wyslij(KOL_KOMISJA, wiadomosc);
+        for (int osoba = 0; osoba < OSOBY_W_KOMISJI; osoba++) {
+            wiadomosc.typ = skrzynka_komisji(i, osoba);
+            kolejka_wyslij(KOL_KOMISJA, wiadomosc);
+        }
     }
 
     wiadomosc.typ = TYP_PROSBA;
