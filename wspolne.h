@@ -53,7 +53,7 @@ struct PamiecDzielona {
     int liczba_przed_budynkiem;
     int do_teorii[MAKS_KANDYDATOW];         // wszyscy dopuszczeni, w kolejnosci wchodzenia do sal
     int liczba_do_teorii;
-    int wpuszczeni_do_teorii;               // tylu z poczatku listy juz weszlo do sal
+    int wpuszczeni_do_teorii;               // tylu z poczatku listy juz weszlo do sal albo poszlo do domu
     int zajete[LICZBA_KOMISJI];             // ile osob jest w sali kazdej komisji
 };
 

@@ -98,14 +98,26 @@ static void przeprowadz_ture(PamiecDzielona* pamiec, int tura)
                 + ", niedopuszczeni " + std::to_string(niedopuszczeni.size()));
 }
 
-// otwiera osrodek, przeprowadza obie tury i czeka na koniec generatora, czyli na wyjscie ostatniego kandydata
+// o Tk czekajacy na teorie ida do domu, a osoby w salach koncza egzamin
+static void zamknij_osrodek(PamiecDzielona* pamiec)
+{
+    semafor_zajmij(SEM_MUTEX);
+    int czekajacy = pamiec->liczba_do_teorii - pamiec->wpuszczeni_do_teorii;
+    pamiec->koniec_dnia = true;
+    sale_przydziel_miejsca(pamiec);
+    semafor_zwolnij(SEM_MUTEX);
+
+    logi_zapisz("dyrektor", "Zamkniecie osrodka, odeslani do domu: " + std::to_string(czekajacy));
+}
+
+// otwiera osrodek, przeprowadza obie tury, zamyka go o Tk i czeka na koniec generatora, czyli na wyjscie ostatniego kandydata
 // zwraca false, gdy trzeba przerwac symulacje (Ctrl+C albo awaria procesu)
 static bool prowadz_dzien(PamiecDzielona* pamiec)
 {
-    // zdarzenie 0 to otwarcie osrodka, a 1 i 2 to tury teorii
-    const int LICZBA_ZDARZEN = 1 + LICZBA_TUR;
+    // zdarzenie 0 to otwarcie osrodka, 1 i 2 to tury teorii, a 3 to zamkniecie
+    const int LICZBA_ZDARZEN = LICZBA_TUR + 2;
     const int godziny[LICZBA_ZDARZEN] = {pamiec->parametry.Tp, pamiec->parametry.T1,
-                                         pamiec->parametry.T2};
+                                         pamiec->parametry.T2, pamiec->parametry.Tk};
     int zdarzenie = 0;
 
     while (true) {
@@ -121,8 +133,10 @@ static bool prowadz_dzien(PamiecDzielona* pamiec)
         if (sygnal == 0) {
             if (zdarzenie == 0)
                 logi_zapisz("dyrektor", "Otwarcie osrodka");
-            else
+            else if (zdarzenie <= LICZBA_TUR)
                 przeprowadz_ture(pamiec, zdarzenie);
+            else
+                zamknij_osrodek(pamiec);
             zdarzenie++;
             continue;
         }

@@ -6,6 +6,7 @@
 #include "wspolne.h"
 
 // wpuszcza czekajacych na teorie, dopoki sa wolne miejsca w salach
+// po Tk albo po zamknieciu obu komisji odsyla wszystkich czekajacych do domu
 // wywolywac tylko z zajetym SEM_MUTEX
 void sale_przydziel_miejsca(PamiecDzielona* pamiec);
 
