@@ -15,7 +15,7 @@ dyrektor: dyrektor.o procesy.o czas.o listy.o sale.o $(MODULY)
 komisja: komisja.o losowanie.o czas.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
-egzaminator: egzaminator.o $(MODULY)
+egzaminator: egzaminator.o losowanie.o $(MODULY)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
 generator: generator.o procesy.o czas.o losowanie.o $(MODULY)
@@ -29,7 +29,7 @@ kandydat: kandydat.o losowanie.o czas.o sale.o $(MODULY)
 
 dyrektor.o: czas.h ipc.h listy.h logi.h parametry.h procesy.h sale.h wspolne.h
 komisja.o: bledy.h czas.h ipc.h logi.h losowanie.h parametry.h wspolne.h
-egzaminator.o: ipc.h logi.h parametry.h wspolne.h
+egzaminator.o: ipc.h logi.h losowanie.h parametry.h wspolne.h
 generator.o: bledy.h czas.h ipc.h logi.h losowanie.h procesy.h wspolne.h
 kandydat.o: czas.h ipc.h logi.h losowanie.h parametry.h sale.h wspolne.h
 bledy.o: bledy.h

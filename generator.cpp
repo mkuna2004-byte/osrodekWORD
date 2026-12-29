@@ -30,24 +30,34 @@ static std::vector<int> losuj_przyjscia(const Parametry& parametry)
     return przyjscia;
 }
 
-// spi do podanej chwili i w tym czasie odbiera zakonczonych kandydatow
-// zwraca false, gdy przyszedl sygnal konczacy program
-static bool czekaj_do(const struct timespec& chwila, int& bledne)
+// dlaczego skonczylo sie czekanie
+enum Powod {
+    GOTOWE,         // nadeszla chwila albo wyszli wszyscy kandydaci
+    PRZERWANIE,     // dyrektor kazal skonczyc
+    AWARIA          // kandydat zostal zabity albo zakonczyl sie bledem
+};
+
+// odbiera zakonczonych kandydatow, spiac do podanej chwili
+// nullptr = do wyjscia ostatniego kandydata
+static Powod czekaj(const struct timespec* do_kiedy, int& dzialajacy)
 {
-    while (true) {
-        int sygnal = procesy_czekaj_na_sygnal(&chwila);
+    while (do_kiedy != nullptr || dzialajacy > 0) {
+        int sygnal = procesy_czekaj_na_sygnal(do_kiedy);
         if (sygnal == 0)
-            return true;
+            return GOTOWE;
         if (sygnal != SIGCHLD)
-            return false;
+            return PRZERWANIE;
 
         // jeden SIGCHLD moze oznaczac kilka zakonczonych procesow
         bool sukces;
         while (procesy_odbierz(sukces) > 0) {
+            dzialajacy--;
+            // inni mogliby bez konca czekac na wiadomosc od tego kandydata
             if (!sukces)
-                bledne++;
+                return AWARIA;
         }
     }
+    return GOTOWE;
 }
 
 int main(int argc, char* argv[])
@@ -66,32 +76,35 @@ int main(int argc, char* argv[])
     std::vector<int> przyjscia = losuj_przyjscia(pamiec->parametry);
     int liczba_kandydatow = pamiec->parametry.N;
     int utworzeni = 0;
-    int bledne = 0;
-    bool przerwany = false;
+    int dzialajacy = 0;
+    Powod powod = GOTOWE;
 
     while (utworzeni < liczba_kandydatow) {
-        if (!czekaj_do(czas_dodaj(pamiec->start, przyjscia[utworzeni]), bledne)) {
-            // 0 to cala grupa, sami mamy ten sygnal zablokowany
-            // dyrektor tez go wyslal, ale kandydat mogl powstac chwile pozniej
-            if (kill(0, SIGTERM) == -1)
-                blad_krytyczny("kill");
-            przerwany = true;
+        struct timespec chwila = czas_dodaj(pamiec->start, przyjscia[utworzeni]);
+        powod = czekaj(&chwila, dzialajacy);
+        if (powod != GOTOWE)
+            break;
+        if (procesy_uruchom("./kandydat", std::to_string(utworzeni).c_str()) == -1) {
+            powod = AWARIA;
             break;
         }
-        if (procesy_uruchom("./kandydat", std::to_string(utworzeni).c_str()) == -1)
-            break;
         utworzeni++;
+        dzialajacy++;
     }
 
-    // takze po bledzie czekamy na tych, ktorzy juz dzialaja
-    bledne += procesy_czekaj_na_wszystkie();
+    if (powod == GOTOWE)
+        powod = czekaj(nullptr, dzialajacy);
+
+    // 0 to cala grupa, sami mamy ten sygnal zablokowany
+    // dyrektor tez mogl go wyslac, ale kandydat mogl powstac chwile pozniej
+    if (powod != GOTOWE && kill(0, SIGTERM) == -1)
+        blad_krytyczny("kill");
+    procesy_czekaj_na_wszystkie();
 
     logi_zapisz("generator", "Koniec pracy, utworzeni kandydaci: " + std::to_string(utworzeni));
     logi_zamknij();
     ipc_odlacz();
 
     // przerwanie na polecenie dyrektora to nie blad
-    if ((utworzeni < liczba_kandydatow && !przerwany) || bledne > 0)
-        return EXIT_FAILURE;
-    return 0;
+    return powod == AWARIA ? EXIT_FAILURE : EXIT_SUCCESS;
 }
