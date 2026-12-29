@@ -26,6 +26,10 @@ const int LICZBA_PYTAN = PYTANIA_PRZEWODNICZACEGO + (OSOBY_W_KOMISJI - 1) * PYTA
 
 const int PROG_TEORII = 84;     // od tylu procent teoria jest zaliczona
 
+// zadania na egzaminie praktycznym, w tej kolejnosci
+const int LICZBA_ZADAN = 2;
+const char* const NAZWY_ZADAN[LICZBA_ZADAN] = {"plac", "miasto"};
+
 // parametry w sekundach
 // wartosci domyslne
 struct Parametry {
@@ -75,6 +79,10 @@ const int MAM_TEORIE = 7;       // kandydat zglasza przewodniczacemu zdana teori
 const int POTWIERDZENIE = 8;    // przewodniczacy uznaje zdana teorie
 const int ODPOWIEDZI = 9;       // kandydat odpowiedzial na pytania tej osoby
 const int WYNIK_TEORII = 10;    // ocena koncowa od przewodniczacego, wartosc = procent
+const int PROSBA_O_PRAKTYKE = 11;   // kandydat prosi o dowolnego wolnego egzaminatora
+const int ZADANIE = 12;             // egzaminator kaze wykonac zadanie, wartosc = numer zadania
+const int WYKONANE = 13;            // kandydat skonczyl zadanie
+const int WYNIK_PRAKTYKI = 14;      // wartosc = 1 zaliczona, 0 niezaliczona
 
 // 12 bajtow
 struct Tresc {

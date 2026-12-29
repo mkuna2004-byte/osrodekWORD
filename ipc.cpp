@@ -248,6 +248,12 @@ long skrzynka_komisji(int komisja, int osoba)
     return komisja * OSOBY_W_KOMISJI + osoba + 1;
 }
 
+long skrzynka_egzaminatora(int numer)
+{
+    // typ 1 to prosby, wiec egzaminator 0 ma typ 2
+    return TYP_PROSBA + 1 + numer;
+}
+
 void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc)
 {
     // rozmiar podaje sie bez pola typ
@@ -257,11 +263,11 @@ void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc)
     }
 }
 
-void kolejka_do_kandydata(int numer, int rodzaj, int wartosc)
+void kolejka_do_kandydata(int numer, int rodzaj, int wartosc, int nadawca)
 {
     Wiadomosc wiadomosc;
     wiadomosc.typ = numer + 1;
-    wiadomosc.tresc = {rodzaj, 0, wartosc};
+    wiadomosc.tresc = {rodzaj, nadawca, wartosc};
     kolejka_wyslij(KOL_KANDYDAT, wiadomosc);
 }
 

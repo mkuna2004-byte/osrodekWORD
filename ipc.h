@@ -35,11 +35,15 @@ void semafor_zwolnij(int numer);
 // typ wiadomosci w KOL_KOMISJA dla podanej osoby
 long skrzynka_komisji(int komisja, int osoba);
 
+// typ wiadomosci w KOL_EGZAMINATOR dla konkretnego egzaminatora
+long skrzynka_egzaminatora(int numer);
+
 // czeka, jesli kolejka jest pelna
 void kolejka_wyslij(int numer, const Wiadomosc& wiadomosc);
 
 // wysyla wiadomosc do kandydata o podanym numerze
-void kolejka_do_kandydata(int numer, int rodzaj, int wartosc);
+// nadawca jest potrzebny tylko wtedy, gdy kandydat ma odpisac tej osobie
+void kolejka_do_kandydata(int numer, int rodzaj, int wartosc, int nadawca = 0);
 
 // czeka na wiadomosc o podanym typie
 void kolejka_odbierz(int numer, long typ, Wiadomosc& wiadomosc);

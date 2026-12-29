@@ -15,6 +15,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+// czas jednej proby na placu albo w miescie w milisekundach
+static const int MIN_JAZDA = 300;
+static const int MAKS_JAZDA = 800;
+
 static Kandydat losuj_dane()
 {
     Kandydat dane;
@@ -96,7 +100,8 @@ static void odbierz_pytania(int numer, int komisja, const std::string& nazwa)
 }
 
 // przygotowuje sie, siada przed komisja, odpowiada i czeka na ocene koncowa
-static void odpowiadaj(int numer, int komisja, int Ti, const std::string& nazwa)
+// zwraca true, gdy zaliczyl teorie
+static bool odpowiadaj(int numer, int komisja, int Ti, const std::string& nazwa)
 {
     int przygotowanie = losuj(0, Ti * 1000);
     logi_zapisz(nazwa, "Przygotowuje sie " + std::to_string(przygotowanie) + " ms");
@@ -112,28 +117,61 @@ static void odpowiadaj(int numer, int komisja, int Ti, const std::string& nazwa)
     Wiadomosc wiadomosc;
     kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
     int wynik = wiadomosc.tresc.wartosc;
-    logi_zapisz(nazwa, std::string(wynik >= PROG_TEORII ? "Teoria zaliczona" : "Teoria niezaliczona")
+    bool zaliczona = wynik >= PROG_TEORII;
+    logi_zapisz(nazwa, std::string(zaliczona ? "Teoria zaliczona" : "Teoria niezaliczona")
                        + ", wynik " + std::to_string(wynik) + "%");
 
     semafor_zwolnij(SEM_KRZESLO + komisja);
+    return zaliczona;
 }
 
 // pobyt w sali, od wejscia do zwolnienia miejsca
-static void zdawaj_teorie(PamiecDzielona* pamiec, int numer, int komisja, bool ma_teorie,
+// zwraca true, gdy kandydat moze isc na praktyke
+static bool zdawaj_teorie(PamiecDzielona* pamiec, int numer, int komisja, bool ma_teorie,
                           const std::string& nazwa)
 {
     std::string sala = "sali komisji " + std::to_string(komisja + 1);
 
     logi_zapisz(nazwa, "Wejscie do " + sala);
+    bool zaliczona = true;
     if (ma_teorie) {
         zglos_zdana_teorie(numer, komisja, nazwa);
     } else {
         odbierz_pytania(numer, komisja, nazwa);
-        odpowiadaj(numer, komisja, pamiec->parametry.Ti, nazwa);
+        zaliczona = odpowiadaj(numer, komisja, pamiec->parametry.Ti, nazwa);
     }
     logi_zapisz(nazwa, "Wyjscie z " + sala);
 
     sale_zwolnij_miejsce(pamiec, komisja);
+    return zaliczona;
+}
+
+// czeka na wolnego egzaminatora i wykonuje jego polecenia az do wyniku
+static void zdawaj_praktyke(int numer, const std::string& nazwa)
+{
+    Wiadomosc wiadomosc;
+    wiadomosc.typ = TYP_PROSBA;
+    wiadomosc.tresc = {PROSBA_O_PRAKTYKE, numer, 0};
+    logi_zapisz(nazwa, "Czeka na egzaminatora");
+    kolejka_wyslij(KOL_EGZAMINATOR, wiadomosc);
+
+    while (true) {
+        kolejka_odbierz(KOL_KANDYDAT, numer + 1, wiadomosc);
+        if (wiadomosc.tresc.rodzaj == WYNIK_PRAKTYKI)
+            break;
+
+        int egzaminator = wiadomosc.tresc.nadawca;
+        logi_zapisz(nazwa, std::string("Jedzie: ") + NAZWY_ZADAN[wiadomosc.tresc.wartosc]
+                           + ", egzaminator " + std::to_string(egzaminator + 1));
+        czas_czekaj(losuj(MIN_JAZDA, MAKS_JAZDA));
+
+        wiadomosc.typ = skrzynka_egzaminatora(egzaminator);
+        wiadomosc.tresc = {WYKONANE, numer, 0};
+        kolejka_wyslij(KOL_EGZAMINATOR, wiadomosc);
+    }
+
+    logi_zapisz(nazwa, wiadomosc.tresc.wartosc == 1 ? "Praktyka zaliczona"
+                                                    : "Praktyka niezaliczona");
 }
 
 int main(int argc, char* argv[])
@@ -167,8 +205,8 @@ int main(int argc, char* argv[])
     } else {
         logi_zapisz(nazwa, "Czeka przed budynkiem, miejsce " + std::to_string(miejsce));
         int komisja = czekaj_na_decyzje(numer, nazwa);
-        if (komisja != -1)
-            zdawaj_teorie(pamiec, numer, komisja, dane.ma_teorie, nazwa);
+        if (komisja != -1 && zdawaj_teorie(pamiec, numer, komisja, dane.ma_teorie, nazwa))
+            zdawaj_praktyke(numer, nazwa);
     }
 
     logi_zapisz(nazwa, "Wyjscie z osrodka");
